@@ -118,6 +118,24 @@ error returns, regeneration did not resolve the schema incompatibility; check
 the CLI and any editor integration for compatible updates. Aimaths does not
 modify Codex's shared cache or insert missing model instructions.
 
+## GitHub and priority lead coverage
+
+Daily research checks the public GitHub organizations for enabled Google
+DeepMind and OpenAI X sources. Add an organization URL such as
+`https://github.com/google-deepmind` with `--add-source` to manage it independently
+of X. A disabled organization entry overrides its default pairing. AIM checks
+up to five organizations, reading one page each of recently created public
+repositories and public events for tagged releases. GitHub API failures and
+collection limits appear in the coverage notes. The public events feed may lag
+or omit releases.
+
+AIM makes one additional Codex call when priority leads need review. The review
+uses topical GitHub candidates and formalization-related mentions found in the
+first pass's search results. It asks for primary-source verification and records
+inclusions and exclusions in the private edition record. Outstanding leads make
+the edition partial and are retried for up to seven days. The retry queue holds
+up to 48 leads, with up to 16 reviewed per daily run.
+
 ## Optional Twitter/X API coverage
 
 Create an app in the [X Developer Console](https://console.x.com/) and obtain its
