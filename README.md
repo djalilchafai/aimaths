@@ -125,8 +125,9 @@ DeepMind and OpenAI X sources. Add an organization URL such as
 `https://github.com/google-deepmind` with `--add-source` to manage it independently
 of X. A disabled organization entry overrides its default pairing. AIM checks
 up to five organizations, reading one page each of recently created public
-repositories and public events for tagged releases. GitHub API failures and
-collection limits appear in the coverage notes. The public events feed may lag
+repositories and public events for tagged releases. A minimum 48-hour GitHub
+lookback catches leads near the daily cutoff. GitHub API failures and collection
+limits appear in the coverage notes. The public events feed may lag
 or omit releases.
 
 AIM makes one additional Codex call when priority leads need review. The review
