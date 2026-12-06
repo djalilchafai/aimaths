@@ -84,6 +84,21 @@ class LeadReviewTests(unittest.TestCase):
             leads = aim.web_research_leads(events, self.now)
         self.assertEqual([lead['url'] for lead in leads], [official])
 
+    def test_chinese_language_announcements_from_added_research_channels(self):
+        results = [
+            {'url': 'https://qwen.ai/blog?id=example', 'title': '发布新的数论证明结果'},
+            {'url': 'https://www.yaumathai.cn/cn/news/example', 'title': '研究团队公布数学猜想的新进展'},
+            {'url': 'https://qwen.ai/blog?id=new-app', 'title': '发布桌面应用'},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            events = Path(directory) / 'events.jsonl'
+            events.write_text(json.dumps({'type': 'item.completed', 'item': {
+                'type': 'web_search', 'results': results,
+            }}, ensure_ascii=False) + '\n')
+            leads = aim.web_research_leads(events, self.now)
+        self.assertEqual([lead['url'] for lead in leads], [result['url'] for result in results[:2]])
+        self.assertTrue(aim.official_research_channel('https://x.com/MistralAI/status/12345'))
+
     def test_direct_lab_post_about_a_conjecture_is_a_priority_lead(self):
         url = 'https://x.com/anthropicai/status/12345'
         feeds = [{'posts': [{'url': url, 'text': 'A counterexample to a longstanding conjecture.'},

@@ -120,12 +120,18 @@ modify Codex's shared cache or insert missing model instructions.
 
 ## Priority research announcements
 
-AIM checks the official research or news channels of Google DeepMind, OpenAI,
-Anthropic, and DeepSeek and applies the same editorial standard to other labs.
-It prioritizes substantive announcements in mathematical research, follows them
-back to the lab and underlying research artifacts, and distinguishes what the lab
-claims from what independent evidence supports. Routine model and product news
-needs a substantive mathematical research contribution to qualify.
+AIM checks first-party research and news channels for Google DeepMind, OpenAI,
+Anthropic, Mistral AI, and major Chinese AI labs. The list includes DeepSeek,
+Alibaba Qwen, Moonshot AI, Zhipu AI, MiniMax, ByteDance Seed, Tencent Hunyuan,
+Baidu ERNIE, StepFun, Shanghai AI Laboratory, Xiaomi MiMo, Meituan LongCat,
+Huawei Pangu, Ant Group, 01.AI, and Baichuan AI. It also checks the Yau Laboratory
+Alliance for Mathematics and Artificial Intelligence and MathonAI.
+
+AIM searches first-party channels in the source language where useful and applies
+its editorial standard to any research team. It prioritizes substantive
+mathematics announcements and follows them to the underlying paper, proof, data,
+or code where available. It distinguishes lab claims from independent evidence.
+The channel list applies to existing installations as well as new ones.
 
 As an additional discovery channel, daily research checks the public GitHub organizations for enabled Google
 DeepMind and OpenAI X sources. Add an organization URL such as

@@ -614,12 +614,33 @@ PRIORITY_RESEARCH_CHANNELS = {
     'OpenAI': ('https://openai.com/research/', 'openai', 'openai'),
     'Anthropic': ('https://www.anthropic.com/research', 'anthropicai', 'anthropics'),
     'DeepSeek': ('https://www.deepseek.com/en/news/', 'deepseek_ai', 'deepseek-ai'),
+    'Mistral AI': ('https://mistral.ai/news/', 'mistralai', 'mistralai'),
+    'Alibaba Qwen': ('https://qwen.ai/news', None, None),
+    'Moonshot AI / Kimi': ('https://www.kimi.com/blog/', None, None),
+    'Zhipu AI / Z.ai': ('https://z.ai/blog', None, None),
+    'MiniMax': ('https://www.minimax.io/blog', None, None),
+    'ByteDance Seed': ('https://seed.bytedance.com/en/blog', None, None),
+    'Tencent Hunyuan / Hy': ('https://www.tencent.com/en-us/media.html', None, None),
+    'Baidu ERNIE': ('https://ernie.baidu.com/research/', None, None),
+    'StepFun': ('https://www.stepfun.com/', None, None),
+    'Shanghai AI Laboratory / InternLM': ('https://www.shlab.org.cn/research', None, 'internlm'),
+    'Xiaomi MiMo': ('https://mimo.mi.com/docs/news', None, None),
+    'Meituan LongCat': ('https://longcat.chat/', None, None),
+    'Huawei Pangu': ('https://www.huawei.com/en/news', None, None),
+    'Ant Group / InclusionAI': ('https://www.antgroup.com/en/technology', None, None),
+    '01.AI / Yi': ('https://www.01.ai/portfolio/items/yi', None, None),
+    'Baichuan AI': ('https://www.baichuan-ai.com/', None, None),
+    'Yau Laboratory Alliance for Mathematics and Artificial Intelligence': (
+        'https://www.yaumathai.cn/en/news', None, None),
+    'MathonAI': ('https://mathonai.com/project', None, None),
 }
 RESEARCH_PRIORITY_INSTRUCTIONS = """
-EDITORIAL PRIORITY: Check the official research or announcement channels of
-Google DeepMind, OpenAI, Anthropic, and DeepSeek within the research window. Apply
-this same standard to other research labs and teams in the source list or found
-through research. Follow up promptly on substantive announcements about research
+EDITORIAL PRIORITY: Check the official_research_channels listed in the research
+context for substantive mathematics research within the research window. Search
+in the source's original language where useful, including Chinese. For a channel
+whose landing page is inaccessible or uninformative, try a targeted site search for
+dated first-party announcements. Apply the same standard to other research labs
+and teams in the source list or found through research. Follow up promptly on substantive announcements about research
 in mathematics, including new results, proofs, counterexamples, meaningful
 reasoning evaluations, and research artifacts. Open the announcement and seek the
 paper, proof, data, or code when available. Give a verified, substantive
@@ -740,18 +761,19 @@ def collect_github(root, start, end):
 
 
 # Flag topical results independently of the model's editorial choices. Include
-# common French and Spanish forms because indexed snippets need not be English.
+# French, Spanish, and Chinese terms because snippets need not be English.
 FORMALIZATION_LEAD = re.compile(
-    r'\b(?:formal[ -]papers|lean\s*4|mathlib|paperlib|(?:auto)?formaliz\w*|formalisa\w*)\b', re.I)
+    r'\b(?:formal[ -]papers|lean\s*4|mathlib|paperlib|(?:auto)?formaliz\w*|formalisa\w*)\b|形式化', re.I)
 NEW_WORK_LEAD = re.compile(
     r'\b(?:github|repositor\w*|releas\w*|announc\w*|publish\w*|publicó|publica\w*|'
-    r'collection|dataset|launch\w*|introduc\w*)\b', re.I)
+    r'collection|dataset|launch\w*|introduc\w*)\b|发布|开源|公布', re.I)
 
 
 MATH_RESEARCH_LEAD = re.compile(
     r'\b(?:mathemat\w*|maths?|théorème|teorema|theorems?|counterexamples?|proofs?|conjectures?|'
     r'olympiads?|number[- ]theory|combinator\w*|algebra\w*|geometr\w*|cryptograph\w*|'
-    r'formal[ -]papers|lean\s*4|mathlib|paperlib|(?:auto)?formaliz\w*|formalisa\w*)\b', re.I)
+    r'formal[ -]papers|lean\s*4|mathlib|paperlib|(?:auto)?formaliz\w*|formalisa\w*)\b'
+    r'|数学|定理|猜想|反例|形式化|数论|几何|代数|密码学', re.I)
 
 
 def official_research_channel(url):

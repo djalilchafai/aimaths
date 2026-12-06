@@ -60,4 +60,6 @@ class RefreshTests(unittest.TestCase):
             context = json.loads(prompt.split('Research context:\n')[1])
             self.assertEqual(start.isoformat(), self.record['window_start'])
             self.assertEqual(context['previous_items'], [])
+            self.assertEqual(context['official_research_channels']['Mistral AI'], 'https://mistral.ai/news/')
+            self.assertIn('Shanghai AI Laboratory / InternLM', context['official_research_channels'])
             self.assertEqual(context['earlier_editions_today'], [self.digest])
