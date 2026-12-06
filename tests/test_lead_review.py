@@ -69,6 +69,27 @@ class LeadReviewTests(unittest.TestCase):
             self.assertEqual(pending, [])
             self.assertEqual(reviewed[0]['primary_url'], self.primary)
 
+    def test_official_math_announcements_are_flagged_beyond_formalization(self):
+        official = 'https://www.deepseek.com/en/news/example'
+        results = [
+            {'url': official, 'title': 'A new result in number theory'},
+            {'url': 'https://deepseek.com.example.org/en/news/example', 'title': 'A new result in number theory'},
+            {'url': 'https://openai.com/index/new-app/', 'title': 'A new desktop app'},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            events = Path(directory) / 'events.jsonl'
+            events.write_text(json.dumps({'type': 'item.completed', 'item': {
+                'type': 'web_search', 'results': results,
+            }}) + '\n')
+            leads = aim.web_research_leads(events, self.now)
+        self.assertEqual([lead['url'] for lead in leads], [official])
+
+    def test_direct_lab_post_about_a_conjecture_is_a_priority_lead(self):
+        url = 'https://x.com/anthropicai/status/12345'
+        feeds = [{'posts': [{'url': url, 'text': 'A counterexample to a longstanding conjecture.'},
+                            {'url': 'https://x.com/anthropicai/status/67890', 'text': 'A new billing page.'}]}]
+        self.assertEqual([lead['url'] for lead in aim.official_x_leads(feeds, self.now)], [url])
+
     def test_missing_review_and_uncited_inclusion_remain_pending(self):
         lead = {'url': self.primary, 'text': 'New repository for Lean formalization.',
                 'observed_at': self.now.isoformat(), 'origin': 'github'}

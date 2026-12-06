@@ -609,6 +609,28 @@ def source_prompt_entries(root):
     return result
 
 
+PRIORITY_RESEARCH_CHANNELS = {
+    'Google DeepMind': ('https://deepmind.google/blog/', 'googledeepmind', 'google-deepmind'),
+    'OpenAI': ('https://openai.com/research/', 'openai', 'openai'),
+    'Anthropic': ('https://www.anthropic.com/research', 'anthropicai', 'anthropics'),
+    'DeepSeek': ('https://www.deepseek.com/en/news/', 'deepseek_ai', 'deepseek-ai'),
+}
+RESEARCH_PRIORITY_INSTRUCTIONS = """
+EDITORIAL PRIORITY: Check the official research or announcement channels of
+Google DeepMind, OpenAI, Anthropic, and DeepSeek within the research window. Apply
+this same standard to other research labs and teams in the source list or found
+through research. Follow up promptly on substantive announcements about research
+in mathematics, including new results, proofs, counterexamples, meaningful
+reasoning evaluations, and research artifacts. Open the announcement and seek the
+paper, proof, data, or code when available. Give a verified, substantive
+announcement priority over routine news. Attribute the claim and distinguish the
+lab's evidence from independent verification. Generic product news, marketing,
+and bare benchmark scores alone do not meet this threshold. Describe any official
+research channel you could not check. Also consider quiet primary-source research
+releases, including repositories that ship without a separate announcement.
+"""
+
+
 SOCIAL_RESEARCH_INSTRUCTIONS = """
 DIRECT SOCIAL COLLECTION: direct_social_feeds contains public Bluesky API results
 and direct_x_feeds contains X API results (or explicit access gaps),
@@ -726,6 +748,39 @@ NEW_WORK_LEAD = re.compile(
     r'collection|dataset|launch\w*|introduc\w*)\b', re.I)
 
 
+MATH_RESEARCH_LEAD = re.compile(
+    r'\b(?:mathemat\w*|maths?|théorème|teorema|theorems?|counterexamples?|proofs?|conjectures?|'
+    r'olympiads?|number[- ]theory|combinator\w*|algebra\w*|geometr\w*|cryptograph\w*|'
+    r'formal[ -]papers|lean\s*4|mathlib|paperlib|(?:auto)?formaliz\w*|formalisa\w*)\b', re.I)
+
+
+def official_research_channel(url):
+    """Recognize a known lab's official article, repository, or X post URL."""
+    parts = urlsplit(url)
+    host = (parts.hostname or '').removeprefix('www.')
+    path = parts.path.lower().strip('/').split('/')
+    for website, handle, org in PRIORITY_RESEARCH_CHANNELS.values():
+        domain = urlsplit(website).hostname.removeprefix('www.')
+        if host == domain and parts.path.strip('/'):
+            return True
+        if host == 'github.com' and len(path) >= 2 and path[0] == org:
+            return True
+        if (host in ('x.com', 'twitter.com') and len(path) >= 3
+                and path[0] == handle and path[1] == 'status'):
+            return True
+    return False
+
+
+def official_x_leads(feeds, now):
+    leads = []
+    for feed in feeds:
+        for post in feed['posts']:
+            if official_research_channel(post['url']) and MATH_RESEARCH_LEAD.search(post['text']):
+                leads.append({'url': post['url'], 'text': post['text'][:600],
+                              'observed_at': now.isoformat(), 'origin': 'x'})
+    return leads
+
+
 def web_research_leads(events, now):
     leads = {}
     with events.open(encoding='utf-8') as stream:
@@ -744,11 +799,12 @@ def web_research_leads(events, now):
                 url = result.get('url')
                 text = ' '.join(result[key] for key in ('title', 'snippet')
                                 if isinstance(result.get(key), str))
-                if not url or not (FORMALIZATION_LEAD.search(text) and NEW_WORK_LEAD.search(text)):
-                    continue
                 try:
                     safe_url(url)
                 except ValueError:
+                    continue
+                if not ((official_research_channel(url) and MATH_RESEARCH_LEAD.search(text))
+                        or (FORMALIZATION_LEAD.search(text) and NEW_WORK_LEAD.search(text))):
                     continue
                 leads.setdefault(url, {'url': url, 'text': text[:600],
                                        'observed_at': now.isoformat(), 'origin': 'web'})
@@ -2104,6 +2160,7 @@ def build_prompt(root, now, previous, refresh=False):
     context = {"now": now.isoformat(), "window_start": start.isoformat(),
                "catchup_capped_at_7_days": requested_start < start,
                "sources_to_check": sources, "previous_items": recent[-84:],
+               "official_research_channels": {lab: urls[0] for lab, urls in PRIORITY_RESEARCH_CHANNELS.items()},
                "direct_social_feeds": collect_bluesky(root, start, now),
                "direct_x_feeds": collect_twitter(root, start, now),
                "output_language": "English (en)"}
@@ -2120,8 +2177,8 @@ def build_prompt(root, now, previous, refresh=False):
                             "names and exact URLs.\n\nResearch context:\n")
     discovery_instruction = ("\nFollow up on named, in-scope projects from search results. Open their "
                              "primary sources and check for quiet repository releases.\n")
-    return (prompt + SOCIAL_RESEARCH_INSTRUCTIONS + discovery_instruction
-            + language_instruction + dumps(context)), start
+    return (prompt + SOCIAL_RESEARCH_INSTRUCTIONS + RESEARCH_PRIORITY_INSTRUCTIONS
+            + discovery_instruction + language_instruction + dumps(context)), start, context['direct_x_feeds']
 
 
 def previous_month(day):
@@ -2185,6 +2242,7 @@ def build_history_prompt(root, day, generated):
                "window_start": start.isoformat(), "window_end": end.isoformat(),
                "window_end_exclusive": True, "mode": "retrospective",
                "sources_to_check": sources, "previous_items": previous_items[-84:],
+               "official_research_channels": {lab: urls[0] for lab, urls in PRIORITY_RESEARCH_CHANNELS.items()},
                "direct_social_feeds": collect_bluesky(root, start, end),
                "direct_x_feeds": collect_twitter(root, start, end),
                "output_language": "English (en)"}
@@ -2218,7 +2276,7 @@ no_news. Return only the specified JSON, no internal citation codes.
 Research context:
 """
     return ((root / "prompt.md").read_text(encoding="utf-8")
-            + SOCIAL_RESEARCH_INSTRUCTIONS + instructions + dumps(context))
+            + SOCIAL_RESEARCH_INSTRUCTIONS + RESEARCH_PRIORITY_INSTRUCTIONS + instructions + dumps(context))
 
 
 def publish_history_record(root, record):
@@ -2430,9 +2488,11 @@ def review_leads(root, config, prompt, digest, leads, gaps, now, work, logbase):
     candidates = {}
     for lead in leads:
         url = lead['url'].rstrip('/')
-        if lead['origin'] == 'github' and url in published:
+        if url in published and (lead['origin'] == 'github' or official_research_channel(url)):
             continue
-        candidates.setdefault(url, lead)
+        earlier = candidates.setdefault(url, lead)
+        if lead['observed_at'] < earlier['observed_at']:
+            candidates[url] = dict(earlier, observed_at=lead['observed_at'])
     all_candidates = list(candidates.values())
     batch = all_candidates[:MAX_REVIEW_LEADS]
     pending = all_candidates[MAX_REVIEW_LEADS:MAX_TRACKED_LEADS]
@@ -2493,7 +2553,7 @@ def update(root, refresh=False):
         logging.info("Une édition valide existe déjà aujourd'hui ; aucun appel à Codex. "
                      "Utiliser --force pour relancer la recherche")
         return
-    prompt, start = build_prompt(root, now, previous, refresh=refresh)
+    prompt, start, x_feeds = build_prompt(root, now, previous, refresh=refresh)
     # Repository creation can precede indexing, public visibility, or discussion.
     github_start = min(start, now - GITHUB_LOOKBACK)
     github_leads, github_gaps = collect_github(root, github_start, now)
@@ -2502,7 +2562,7 @@ def update(root, refresh=False):
         resolved.update(review['url'].rstrip('/') for review in previous.get('lead_reviews', []))
         github_leads = [lead for lead in github_leads if lead['url'].rstrip('/') not in resolved]
     # Bring math and formalization candidates forward in a busy GitHub feed.
-    github_leads.sort(key=lambda lead: bool(FORMALIZATION_LEAD.search(lead['text'])), reverse=True)
+    github_leads.sort(key=lambda lead: bool(MATH_RESEARCH_LEAD.search(lead['text'])), reverse=True)
     if len(github_leads) > MAX_TRACKED_LEADS:
         github_gaps.append('GitHub collection reached its lead tracking limit.')
         github_leads = github_leads[:MAX_TRACKED_LEADS]
@@ -2522,11 +2582,16 @@ def update(root, refresh=False):
         web_leads = web_research_leads(Path(str(logbase) + '.events.jsonl'), now)
         # Topical GitHub leads and flagged web results receive a second review.
         # Other GitHub discoveries are available to the first editorial pass.
-        priority_github = [lead for lead in github_leads if FORMALIZATION_LEAD.search(lead['text'])]
-        # Reserve room for fresh leads when pending work or a busy source piles up.
-        share = MAX_REVIEW_LEADS // 3
-        leads = (pending[:share] + priority_github[:share] + web_leads[:share]
-                 + pending[share:] + priority_github[share:] + web_leads[share:])
+        priority_github = [lead for lead in github_leads if MATH_RESEARCH_LEAD.search(lead['text'])]
+        official = official_x_leads(x_feeds, now)
+        official.extend(lead for lead in web_leads if official_research_channel(lead['url']))
+        other_web = [lead for lead in web_leads if not official_research_channel(lead['url'])]
+        # Give official announcements first review while leaving space for earlier
+        # pending work, quieter releases, and independent reports.
+        share = MAX_REVIEW_LEADS // 4
+        leads = (official[:2 * share] + pending[:share] + priority_github[:share // 2]
+                 + other_web[:share // 2] + official[2 * share:] + pending[share:]
+                 + priority_github[share // 2:] + other_web[share // 2:])
         digest, pending, decisions = review_leads(
             root, config, prompt, digest, leads, github_gaps, now, work,
             logbase.with_name(stem + '-review'))

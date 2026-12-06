@@ -56,7 +56,7 @@ class RefreshTests(unittest.TestCase):
             with patch.object(aim, 'source_prompt_entries', return_value=[]), \
                  patch.object(aim, 'collect_bluesky', return_value=[]), \
                  patch.object(aim, 'collect_twitter', return_value=[]):
-                prompt, start = aim.build_prompt(root, self.now, self.record, refresh=True)
+                prompt, start, _ = aim.build_prompt(root, self.now, self.record, refresh=True)
             context = json.loads(prompt.split('Research context:\n')[1])
             self.assertEqual(start.isoformat(), self.record['window_start'])
             self.assertEqual(context['previous_items'], [])
